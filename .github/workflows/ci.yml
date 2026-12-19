@@ -27,7 +27,7 @@ jobs:
       tokens: ${{ steps.f.outputs.tokens }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: f
         with:
           # Контракт и общие пакеты запускают всех потребителей.
