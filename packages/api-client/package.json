@@ -1,0 +1,22 @@
+{
+  "name": "@savebite/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../contracts/openapi.yaml -o src/schema.d.ts",
+    "check-drift": "openapi-typescript ../contracts/openapi.yaml -o /tmp/savebite-schema.d.ts && node scripts/check-drift.mjs",
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.14.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.8.0",
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

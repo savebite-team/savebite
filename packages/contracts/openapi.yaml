@@ -1,0 +1,721 @@
+openapi: 3.1.0
+info:
+  title: SaveBite Core API
+  version: 0.1.0
+  description: |
+    Канонический контракт SaveBite. Деньги — integer minor units KGS (тыйыны, 1 сом = 100).
+    Время — ISO-8601 UTC. Ошибки — RFC 9457 Problem Details с полями code, correlationId, fieldErrors.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+tags:
+  - name: auth
+  - name: organizations
+  - name: catalog
+  - name: inventory
+  - name: pricing
+  - name: offers
+  - name: orders
+  - name: analytics
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Регистрация покупателя или владельца бизнеса
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Вход по email и паролю
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/users/me:
+    get:
+      tags: [auth]
+      operationId: currentUser
+      summary: Текущий пользователь
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/organizations:
+    get:
+      tags: [organizations]
+      operationId: listMyOrganizations
+      summary: Мои организации
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Organization" }
+    post:
+      tags: [organizations]
+      operationId: createOrganization
+      summary: Создать организацию
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateOrganizationRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Organization" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/v1/organizations/{organizationId}/locations:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [organizations]
+      operationId: listLocations
+      summary: Филиалы организации
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Location" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [organizations]
+      operationId: createLocation
+      summary: Создать филиал
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateLocationRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Location" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/v1/organizations/{organizationId}/memberships:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    post:
+      tags: [organizations]
+      operationId: addMember
+      summary: Добавить сотрудника
+      description: Добавить уже зарегистрированного пользователя в организацию (STAFF или BUSINESS_MANAGER).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddMemberRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Membership" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/organizations/{organizationId}/products:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [catalog]
+      operationId: listProducts
+      summary: Каталог товаров
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductPage" }
+    post:
+      tags: [catalog]
+      operationId: createProduct
+      summary: Создать товар
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProductRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/locations/{locationId}/batches:
+    parameters:
+      - $ref: "#/components/parameters/LocationId"
+    post:
+      tags: [inventory]
+      operationId: receiveBatch
+      summary: Принять партию
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReceiveBatchRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Batch" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/locations/{locationId}/stock:
+    parameters:
+      - $ref: "#/components/parameters/LocationId"
+    get:
+      tags: [inventory]
+      operationId: getStock
+      summary: Остатки филиала
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StockItem" }
+  /api/v1/pricing/preview:
+    post:
+      tags: [pricing]
+      operationId: previewPrice
+      summary: Предпросмотр цены со скидкой
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PricePreviewRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PricePreview" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/locations/{locationId}/offers:
+    parameters:
+      - $ref: "#/components/parameters/LocationId"
+    get:
+      tags: [offers]
+      operationId: listLocationOffers
+      summary: Предложения филиала
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Offer" }
+    post:
+      tags: [offers]
+      operationId: createOffer
+      summary: Опубликовать предложение
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateOfferRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Offer" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/offers:
+    get:
+      tags: [offers]
+      operationId: listActiveOffers
+      summary: Публичная лента предложений
+      security: []
+      description: Публичная лента активных предложений. Если переданы lat/lng — сортировка по расстоянию.
+      parameters:
+        - { name: lat, in: query, schema: { type: number, format: double } }
+        - { name: lng, in: query, schema: { type: number, format: double } }
+        - { name: radiusKm, in: query, schema: { type: number, format: double, default: 10, maximum: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PublicOffer" }
+  /api/v1/offers/{offerId}/pause:
+    parameters:
+      - $ref: "#/components/parameters/OfferId"
+    post:
+      tags: [offers]
+      operationId: pauseOffer
+      summary: Поставить предложение на паузу
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Offer" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/orders:
+    post:
+      tags: [orders]
+      operationId: reserveOrder
+      summary: Забронировать (оплата на месте)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReserveOrderRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/orders/my:
+    get:
+      tags: [orders]
+      operationId: listMyOrders
+      summary: Мои заказы
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Order" }
+  /api/v1/orders/{orderId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      tags: [orders]
+      operationId: cancelOrder
+      summary: Отменить заказ
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/orders/{orderId}/ready:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      tags: [orders]
+      operationId: markOrderReady
+      summary: Отметить заказ готовым
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/locations/{locationId}/orders:
+    parameters:
+      - $ref: "#/components/parameters/LocationId"
+    get:
+      tags: [orders]
+      operationId: listLocationOrders
+      summary: Заказы филиала
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Order" }
+  /api/v1/locations/{locationId}/fulfillments:
+    parameters:
+      - $ref: "#/components/parameters/LocationId"
+    post:
+      tags: [orders]
+      operationId: fulfillByCode
+      summary: Выдать заказ по коду
+      description: Сотрудник вводит или сканирует код выдачи. Повторная выдача возвращает 409 PICKUP_ALREADY_USED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FulfillRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/organizations/{organizationId}/analytics/summary:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - { name: from, in: query, required: true, schema: { type: string, format: date } }
+      - { name: to, in: query, required: true, schema: { type: string, format: date } }
+    get:
+      tags: [analytics]
+      operationId: analyticsSummary
+      summary: Сводка метрик за период
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsSummary" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    OrganizationId: { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    LocationId: { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+    OfferId: { name: offerId, in: path, required: true, schema: { type: string, format: uuid } }
+    OrderId: { name: orderId, in: path, required: true, schema: { type: string, format: uuid } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    Size: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Role:
+      type: string
+      enum: [CUSTOMER, BUSINESS_OWNER, BUSINESS_MANAGER, STAFF, PLATFORM_ADMIN]
+    OfferStatus:
+      type: string
+      enum: [DRAFT, SCHEDULED, ACTIVE, PAUSED, SOLD_OUT, EXPIRED, CANCELLED]
+    OrderStatus:
+      type: string
+      enum: [RESERVED, CONFIRMED, READY, PICKED_UP, CANCELLED, EXPIRED, NO_SHOW]
+    PaymentMethod:
+      type: string
+      enum: [PAY_AT_PICKUP]
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string, examples: [OFFER_SOLD_OUT] }
+        correlationId: { type: string }
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+    RegisterRequest:
+      type: object
+      required: [email, password, fullName, accountType]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 100 }
+        fullName: { type: string, minLength: 1, maxLength: 120 }
+        accountType:
+          type: string
+          enum: [CUSTOMER, BUSINESS]
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    AuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresInSeconds, user]
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, const: Bearer }
+        expiresInSeconds: { type: integer }
+        user: { $ref: "#/components/schemas/User" }
+    User:
+      type: object
+      required: [id, email, fullName, role]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        fullName: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+    Organization:
+      type: object
+      required: [id, name, myRole]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        myRole: { $ref: "#/components/schemas/Role" }
+    CreateOrganizationRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+    Membership:
+      type: object
+      required: [userId, organizationId, role]
+      properties:
+        userId: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        role: { $ref: "#/components/schemas/Role" }
+    AddMemberRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email: { type: string, format: email }
+        role:
+          type: string
+          enum: [BUSINESS_MANAGER, STAFF]
+    Location:
+      type: object
+      required: [id, organizationId, name, address, latitude, longitude, timezone]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        name: { type: string }
+        address: { type: string }
+        latitude: { type: number, format: double }
+        longitude: { type: number, format: double }
+        timezone: { type: string, examples: [Asia/Bishkek] }
+    CreateLocationRequest:
+      type: object
+      required: [name, address, latitude, longitude]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        address: { type: string, maxLength: 255 }
+        latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+        timezone: { type: string, default: Asia/Bishkek }
+    Product:
+      type: object
+      required: [id, organizationId, name, sku, basePriceMinor, floorPriceMinor, costPriceMinor, allergens, archived]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        name: { type: string }
+        sku: { type: string }
+        category: { type: [string, "null"] }
+        composition: { type: [string, "null"] }
+        allergens:
+          type: array
+          items: { type: string }
+        basePriceMinor: { type: integer, format: int64 }
+        floorPriceMinor: { type: integer, format: int64 }
+        costPriceMinor: { type: integer, format: int64 }
+        archived: { type: boolean }
+    CreateProductRequest:
+      type: object
+      required: [name, sku, basePriceMinor, floorPriceMinor, costPriceMinor]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        sku: { type: string, minLength: 1, maxLength: 64 }
+        category: { type: string, maxLength: 64 }
+        composition: { type: string, maxLength: 1000 }
+        allergens:
+          type: array
+          items: { type: string, maxLength: 40 }
+        basePriceMinor: { type: integer, format: int64, minimum: 1 }
+        floorPriceMinor: { type: integer, format: int64, minimum: 0 }
+        costPriceMinor: { type: integer, format: int64, minimum: 0 }
+    ProductPage:
+      type: object
+      required: [items, page, size, totalElements]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Product" }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+    ReceiveBatchRequest:
+      type: object
+      required: [productId, quantity, sellBy, unitCostMinor]
+      properties:
+        productId: { type: string, format: uuid }
+        quantity: { type: integer, minimum: 1, maximum: 100000 }
+        sellBy: { type: string, format: date-time, description: Последний момент разрешённой продажи (UTC) }
+        unitCostMinor: { type: integer, format: int64, minimum: 0 }
+    Batch:
+      type: object
+      required: [id, locationId, productId, quantityReceived, quantityOnHand, sellBy, receivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        locationId: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        quantityReceived: { type: integer }
+        quantityOnHand: { type: integer }
+        sellBy: { type: string, format: date-time }
+        receivedAt: { type: string, format: date-time }
+    StockItem:
+      type: object
+      description: onHand — физически на полке (непросроченные партии). allocated — отдано в активные предложения. available = onHand - allocated.
+      required: [productId, productName, onHand, allocated, reserved, available]
+      properties:
+        productId: { type: string, format: uuid }
+        productName: { type: string }
+        onHand: { type: integer }
+        allocated: { type: integer }
+        reserved: { type: integer }
+        available: { type: integer }
+        nearestSellBy: { type: [string, "null"], format: date-time }
+    PricePreviewRequest:
+      type: object
+      required: [basePriceMinor, floorPriceMinor, discountPercent, maxDiscountPercent]
+      properties:
+        basePriceMinor: { type: integer, format: int64, minimum: 1 }
+        floorPriceMinor: { type: integer, format: int64, minimum: 0 }
+        discountPercent: { type: integer, minimum: 0, maximum: 100 }
+        maxDiscountPercent: { type: integer, minimum: 0, maximum: 100 }
+    PricePreview:
+      type: object
+      required: [priceMinor, effectiveDiscountPercent, limitedBy]
+      properties:
+        priceMinor: { type: integer, format: int64 }
+        effectiveDiscountPercent: { type: number }
+        limitedBy:
+          type: string
+          enum: [NONE, MAX_DISCOUNT, FLOOR_PRICE]
+    Offer:
+      type: object
+      required: [id, locationId, productId, productName, type, status, basePriceMinor, priceMinor, quantityTotal, quantityReserved, quantitySold, quantityAvailable, pickupStart, pickupEnd]
+      properties:
+        id: { type: string, format: uuid }
+        locationId: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        productName: { type: string }
+        type:
+          type: string
+          enum: [DISCOUNTED_PRODUCT, RESCUE_BOX]
+        status: { $ref: "#/components/schemas/OfferStatus" }
+        basePriceMinor: { type: integer, format: int64 }
+        priceMinor: { type: integer, format: int64 }
+        quantityTotal: { type: integer }
+        quantityReserved: { type: integer }
+        quantitySold: { type: integer }
+        quantityAvailable: { type: integer }
+        pickupStart: { type: string, format: date-time }
+        pickupEnd: { type: string, format: date-time }
+    PublicOffer:
+      allOf:
+        - $ref: "#/components/schemas/Offer"
+        - type: object
+          required: [locationName, address, latitude, longitude]
+          properties:
+            locationName: { type: string }
+            address: { type: string }
+            latitude: { type: number, format: double }
+            longitude: { type: number, format: double }
+            distanceKm: { type: [number, "null"] }
+            allergens:
+              type: array
+              items: { type: string }
+    CreateOfferRequest:
+      type: object
+      required: [productId, discountPercent, maxDiscountPercent, quantity, pickupStart, pickupEnd]
+      properties:
+        productId: { type: string, format: uuid }
+        discountPercent: { type: integer, minimum: 0, maximum: 100 }
+        maxDiscountPercent: { type: integer, minimum: 0, maximum: 100 }
+        quantity: { type: integer, minimum: 1, maximum: 1000 }
+        pickupStart: { type: string, format: date-time }
+        pickupEnd: { type: string, format: date-time }
+    ReserveOrderRequest:
+      type: object
+      required: [offerId, quantity]
+      properties:
+        offerId: { type: string, format: uuid }
+        quantity: { type: integer, minimum: 1, maximum: 10 }
+    Order:
+      type: object
+      required: [id, offerId, locationId, status, quantity, unitPriceMinor, totalPriceMinor, paymentMethod, createdAt, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        offerId: { type: string, format: uuid }
+        locationId: { type: string, format: uuid }
+        productName: { type: string }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        quantity: { type: integer }
+        unitPriceMinor: { type: integer, format: int64 }
+        totalPriceMinor: { type: integer, format: int64 }
+        paymentMethod: { $ref: "#/components/schemas/PaymentMethod" }
+        pickupCode:
+          type: [string, "null"]
+          description: Показывается только покупателю-владельцу заказа и только пока заказ можно выдать. Без PII.
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        pickedUpAt: { type: [string, "null"], format: date-time }
+    FulfillRequest:
+      type: object
+      required: [pickupCode]
+      properties:
+        pickupCode: { type: string, minLength: 6, maxLength: 16 }
+    AnalyticsSummary:
+      type: object
+      required: [from, to, grossSalesMinor, costOfGoodsMinor, ordersFulfilled, unitsSold, ordersCancelled, ordersExpired]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        grossSalesMinor: { type: integer, format: int64 }
+        costOfGoodsMinor: { type: integer, format: int64 }
+        ordersFulfilled: { type: integer }
+        unitsSold: { type: integer }
+        ordersCancelled: { type: integer }
+        ordersExpired: { type: integer }

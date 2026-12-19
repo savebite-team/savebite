@@ -1,0 +1,35 @@
+{
+  "_note": "Детерминированные демо-фикстуры (вымышленные заведения). Используются MSW-моками и тестами.",
+  "usedCode": "USEDCODE",
+  "auth": {
+    "accessToken": "mock-token",
+    "tokenType": "Bearer",
+    "expiresInSeconds": 1800,
+    "user": { "id": "11111111-1111-4111-8111-111111111111", "email": "owner@demo.kg", "fullName": "Демо Владелец", "role": "BUSINESS_OWNER" }
+  },
+  "organizations": [
+    { "id": "22222222-2222-4222-8222-222222222222", "name": "Демо Пекарня", "myRole": "BUSINESS_OWNER" }
+  ],
+  "locations": [
+    { "id": "33333333-3333-4333-8333-333333333333", "organizationId": "22222222-2222-4222-8222-222222222222", "name": "Центр", "address": "пр. Чуй, 1 (демо)", "latitude": 42.8746, "longitude": 74.5698, "timezone": "Asia/Bishkek" }
+  ],
+  "products": {
+    "items": [
+      { "id": "44444444-4444-4444-8444-444444444441", "organizationId": "22222222-2222-4222-8222-222222222222", "name": "Круассан", "sku": "CR-1", "category": "bakery", "composition": null, "allergens": ["gluten", "milk"], "basePriceMinor": 12000, "floorPriceMinor": 6000, "costPriceMinor": 4000, "archived": false },
+      { "id": "44444444-4444-4444-8444-444444444442", "organizationId": "22222222-2222-4222-8222-222222222222", "name": "Самса", "sku": "SM-1", "category": "bakery", "composition": null, "allergens": ["gluten"], "basePriceMinor": 8000, "floorPriceMinor": 4000, "costPriceMinor": 2500, "archived": false }
+    ],
+    "page": 0,
+    "size": 20,
+    "totalElements": 2
+  },
+  "stock": [
+    { "productId": "44444444-4444-4444-8444-444444444441", "productName": "Круассан", "onHand": 12, "allocated": 5, "reserved": 1, "available": 7, "nearestSellBy": "2026-12-15T15:00:00Z" }
+  ],
+  "offers": [
+    { "id": "55555555-5555-4555-8555-555555555555", "locationId": "33333333-3333-4333-8333-333333333333", "productId": "44444444-4444-4444-8444-444444444441", "productName": "Круассан", "type": "DISCOUNTED_PRODUCT", "status": "ACTIVE", "basePriceMinor": 12000, "priceMinor": 8400, "quantityTotal": 5, "quantityReserved": 1, "quantitySold": 0, "quantityAvailable": 4, "pickupStart": "2026-12-15T12:00:00Z", "pickupEnd": "2026-12-15T15:00:00Z" }
+  ],
+  "orders": [
+    { "id": "66666666-6666-4666-8666-666666666666", "offerId": "55555555-5555-4555-8555-555555555555", "locationId": "33333333-3333-4333-8333-333333333333", "productName": "Круассан", "status": "RESERVED", "quantity": 1, "unitPriceMinor": 8400, "totalPriceMinor": 8400, "paymentMethod": "PAY_AT_PICKUP", "pickupCode": null, "createdAt": "2026-12-15T12:10:00Z", "expiresAt": "2026-12-15T12:40:00Z", "pickedUpAt": null }
+  ],
+  "summary": { "grossSalesMinor": 25200, "costOfGoodsMinor": 12000, "ordersFulfilled": 3, "unitsSold": 3, "ordersCancelled": 1, "ordersExpired": 0 }
+}

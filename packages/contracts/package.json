@@ -1,0 +1,11 @@
+{
+  "name": "@savebite/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "lint": "redocly lint openapi.yaml intelligence.openapi.yaml --config redocly.yaml"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^1.34.0"
+  }
+}

@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info:
+  title: SaveBite Intelligence (internal)
+  version: 0.1.0
+  description: Внутренний ML-контракт. Вызывается только Core API. Не меняет цены и остатки.
+servers:
+  - url: http://intelligence:8000
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Проверка здоровья
+      responses:
+        "200": { description: OK }
+  /v1/forecast:
+    post:
+      operationId: forecast
+      summary: Прогноз спроса
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ForecastRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ForecastResponse" }
+        "422": { description: Invalid payload }
+components:
+  schemas:
+    ForecastRequest:
+      type: object
+      required: [contract_version, location_id, product_id, forecast_as_of, horizon_hours, history]
+      properties:
+        contract_version: { type: string, const: "1" }
+        location_id: { type: string }
+        product_id: { type: string }
+        category: { type: [string, "null"] }
+        forecast_as_of: { type: string, format: date-time }
+        horizon_hours: { type: integer, minimum: 1, maximum: 48 }
+        history:
+          type: array
+          maxItems: 400
+          items:
+            type: object
+            required: [business_date, units_sold, stockout]
+            properties:
+              business_date: { type: string, format: date }
+              units_sold: { type: integer, minimum: 0 }
+              stockout: { type: boolean }
+    ForecastResponse:
+      type: object
+      required: [contract_version, model_version, source, forecast_as_of, horizon_hours, predicted_demand, interval_low, interval_high, status]
+      properties:
+        contract_version: { type: string }
+        model_version: { type: string }
+        source:
+          type: string
+          enum: [SEASONAL_NAIVE, ROLLING_MEAN, CATEGORY_DEFAULT]
+        status:
+          type: string
+          enum: [OK, FALLBACK]
+        reason: { type: [string, "null"] }
+        forecast_as_of: { type: string, format: date-time }
+        horizon_hours: { type: integer }
+        predicted_demand: { type: number, minimum: 0 }
+        interval_low: { type: [number, "null"] }
+        interval_high: { type: [number, "null"] }
