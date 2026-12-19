@@ -1,0 +1,213 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      contracts: ${{ steps.f.outputs.contracts }}
+      api: ${{ steps.f.outputs.api }}
+      web: ${{ steps.f.outputs.web }}
+      mobile: ${{ steps.f.outputs.mobile }}
+      ml: ${{ steps.f.outputs.ml }}
+      analytics: ${{ steps.f.outputs.analytics }}
+      tokens: ${{ steps.f.outputs.tokens }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: f
+        with:
+          # Контракт и общие пакеты запускают всех потребителей.
+          filters: |
+            shared: &shared
+              - 'packages/contracts/**'
+              - 'pnpm-lock.yaml'
+              - '.github/workflows/ci.yml'
+            contracts:
+              - *shared
+              - 'packages/api-client/**'
+            api:
+              - *shared
+              - 'services/api/**'
+            tokens:
+              - 'packages/design-tokens/**'
+            web:
+              - *shared
+              - 'apps/web/**'
+              - 'packages/**'
+              - 'tests/fixtures/**'
+            mobile:
+              - *shared
+              - 'apps/mobile/**'
+              - 'packages/**'
+            ml:
+              - 'services/intelligence/**'
+              - 'packages/contracts/intelligence.openapi.yaml'
+            analytics:
+              - 'analytics/**'
+              - 'services/api/src/main/resources/db/migration/**'
+
+  contracts:
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint:contracts
+      - run: pnpm check:drift
+      - run: pnpm --filter @savebite/api-client lint
+      - run: pnpm --filter @savebite/api-client test
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14' }
+      # Unit + интеграционные тесты. Testcontainers поднимает PostGIS (Docker есть на ubuntu-latest).
+      - run: gradle test --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-test-reports
+          path: |
+            services/api/build/reports/tests
+            services/api/build/reports/jacoco
+      - run: gradle bootJar --no-daemon -x test
+      - run: docker build -t savebite-api:ci .
+
+  design-tokens:
+    needs: changes
+    if: needs.changes.outputs.tokens == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @savebite/design-tokens build
+      - run: pnpm --filter @savebite/design-tokens test
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @savebite/i18n test
+      - run: pnpm --filter @savebite/web lint
+      - run: pnpm --filter @savebite/web test
+      - run: pnpm --filter @savebite/web build
+      - run: docker build -f apps/web/Dockerfile -t savebite-web:ci .
+
+  mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @savebite/mobile lint
+      - run: pnpm --filter @savebite/mobile test
+      # Это JS-бандл, а не нативная сборка. Нативный APK/IPA — через EAS вручную.
+      - run: pnpm --filter @savebite/mobile export
+
+  intelligence:
+    needs: changes
+    if: needs.changes.outputs.ml == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/intelligence
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest --cov=savebite_ml --cov-report=xml
+      - run: uv run savebite-ml backtest
+      - run: docker build -t savebite-intelligence:ci .
+
+  analytics:
+    needs: changes
+    if: needs.changes.outputs.analytics == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: savebite
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci
+      PGDATABASE: savebite
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations
+        run: for f in services/api/src/main/resources/db/migration/V*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+      - name: Golden metric test
+        run: psql -v ON_ERROR_STOP=1 -f analytics/sql/metrics.sql -f analytics/sql/tests/golden_test.sql
+      - name: Dev seed is idempotent
+        run: psql -v ON_ERROR_STOP=1 -f infrastructure/docker/dev-seed.sql && psql -v ON_ERROR_STOP=1 -f infrastructure/docker/dev-seed.sql
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Единственный обязательный статус для branch protection.
+  # Пропущенные (skipped) по path-фильтру джобы считаются успешными, упавшие — нет.
+  ci-status:
+    if: always()
+    needs: [changes, contracts, api, design-tokens, web, mobile, intelligence, analytics, secrets-scan]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        run: |
+          echo '${{ toJSON(needs) }}' > needs.json
+          if grep -E '"result": "(failure|cancelled)"' needs.json; then
+            echo "Some jobs failed"; exit 1
+          fi
+          echo "All required jobs passed or were skipped"

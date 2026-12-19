@@ -1,0 +1,12 @@
+# Замени @OWNER_* на реальные GitHub-ники участников (см. docs/TEAM_SPLIT.md).
+*                                   @OWNER_LEAD
+/packages/contracts/                @OWNER_LEAD
+/services/api/                      @OWNER_LEAD
+/services/api/src/main/resources/db/migration/  @OWNER_LEAD
+/apps/web/                          @OWNER_WEB
+/apps/mobile/                       @OWNER_MOBILE
+/services/intelligence/             @OWNER_ML
+/analytics/                         @OWNER_ML
+/packages/design-tokens/            @OWNER_DESIGN
+/packages/i18n/                     @OWNER_DESIGN
+/docs/design/                       @OWNER_DESIGN

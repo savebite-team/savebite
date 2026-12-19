@@ -1,0 +1,20 @@
+# ШАБЛОН. Деплой не настроен: нет сервера и секретов.
+# Запускается только вручную и требует approval в environment "staging".
+name: deploy-staging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Not configured yet
+        run: |
+          echo "Staging is not provisioned. See docs/runbooks/DEPLOYMENT.md"
+          exit 1
