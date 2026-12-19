@@ -1,0 +1,70 @@
+name: savebite
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-savebite}
+      POSTGRES_USER: ${POSTGRES_USER:-savebite}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/docker/dev-seed.sql:/seed/dev-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-savebite}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    profiles: ["app"]
+    build:
+      context: ./services/api
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-savebite}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-savebite}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SAVEBITE_JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      SAVEBITE_CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      SAVEBITE_ML_URL: http://intelligence:8000
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+
+  intelligence:
+    profiles: ["app"]
+    build:
+      context: ./services/intelligence
+    environment:
+      ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:-dev-only-token}
+    expose:
+      - "8000"
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "127.0.0.1:5173:8080"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

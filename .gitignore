@@ -1,0 +1,38 @@
+# deps
+node_modules/
+.pnpm-store/
+.venv/
+__pycache__/
+*.pyc
+
+# build
+dist/
+build/
+.gradle/
+out/
+coverage/
+.expo/
+web-build/
+*.tsbuildinfo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ide
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# ml artifacts
+services/intelligence/artifacts/
+analytics/datasets/*.csv
+!analytics/datasets/.gitkeep

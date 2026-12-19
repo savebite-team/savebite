@@ -1,0 +1,31 @@
+# Использование: docker compose -f compose.yaml -f compose.prod.yaml --profile app up -d
+# Шаблон для пилота. Наружу открыт только Caddy (80/443).
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+  api:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      SPRING_FLYWAY_ENABLED: "true"
+  intelligence:
+    ports: !reset []
+    restart: unless-stopped
+  web:
+    ports: !reset []
+    restart: unless-stopped
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["app"]
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN}
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web, api]
+    restart: unless-stopped
+
+volumes:
+  caddy_data:

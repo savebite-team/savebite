@@ -1,0 +1,18 @@
+{
+  "name": "savebite",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint:contracts": "pnpm --filter @savebite/contracts lint",
+    "gen:client": "pnpm --filter @savebite/api-client generate",
+    "check:drift": "pnpm --filter @savebite/api-client check-drift"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}
